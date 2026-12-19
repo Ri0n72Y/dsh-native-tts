@@ -1,23 +1,41 @@
 # dsh-native-tts
 
-DSH 0.3.0-rc.4 本地会话的纯宿主插件。只注册 `generate_speech`，不提供 GUI、HTTP 服务或额外模型会话。
+为 DeepSeek Harness (DSH) 注册 `generate_speech` 工具，使用内置 DeepSeek 语音合成服务将文本保存为 WAV 文件。插件仅运行于宿主端，无需额外界面或浏览器。
 
-## 安装与验收
+## 安装
 
-使用 Node 22.13+，先启用 DSH 官方 read-aloud bundle，确认内置 DeepSeek 朗读可用。插件依赖宿主提供 tools、workingDirectory、textToSpeech 和 @deepseek-ai/dsh-tools。默认 Provider 必须为 deepseek-tts。
+目标版本为 DSH 0.3.0-rc.4，构建需要 Node.js 22.13 或更高版本。启用官方 read-aloud bundle，将默认语音提供方设为 `deepseek-tts`，并确认宿主能解析 `@deepseek-ai/dsh-tools`。
 
-在本仓库运行 `npm test`，再运行 `npm pack`。从 DSH 的插件管理中安装本地构建包，启用 bundle 并重载。Git 安装的 prepare 会生成 lib，若安装器禁用生命周期脚本，请先在本地构建再安装。开发环境若不能解析 SDK，请将对应版本的 dsh-tools 链接到 node_modules/@deepseek-ai/。
+在仓库根目录执行：
 
-在可写的本地会话中请求“只调用一次 generate_speech，朗读下列原文，保存为 question.wav，完成后交付文件”。工具参数示例：
-
-```json
-{"text":"老师老师，ERP 出问题了怎么办？","voice":"stella","output":"question.wav"}
+```sh
+npm test
+npm pack
 ```
 
-只有 text 必填。默认音色 stella，默认文件名带 UUID。返回 JSON 文本，含绝对路径 path、voice、seconds、bytes。检查 WAV 可播放、原文正确、24 kHz 单声道 16 位。再次使用同名文件应在合成前失败。测试使用模拟 PCM，不代表 Windows Desktop 登录态实测。
+通过 DSH 插件管理安装生成的 `.tgz` 包，启用插件并重载。Git 安装依赖 `prepare` 构建入口文件。若安装器禁用此脚本，请使用本地构建包。
 
-## 执行路径
+## 使用
 
-原会话的脚本通过加载内置模块并模拟注册来取得 Provider。这里直接从已注册的 textToSpeech.resolve 取得同一类 Provider，仍调用 provider.synthesize({ text, voice }, signal)，按顺序拼接 PCM 并封装 RIFF/WAV。没有模拟认证或读取凭证文件。认证与请求目的地沿用宿主 Provider 配置。原文会发送到该云端服务，可能计费。
+```json
+{
+  "text": "欢迎使用语音合成。",
+  "voice": "stella",
+  "output": "sample.wav"
+}
+```
 
-仅支持本地可写会话，宿主使用 Node 文件系统写入当前工作目录的新文件，不适用于远程主机或只读环境。仅接受简单 WAV 文件名，不覆盖，不自动重试。单次文本上限由 Provider 决定，PCM 上限 64 MiB。若工具不可见，先检查官方 bundle、SDK 和服务依赖；不要扫描凭证或拆包。
+| 参数 | 说明 |
+| --- | --- |
+| text | 必填，非空纯文本。长度上限由语音提供方决定。 |
+| voice | 可选，默认为 stella。 |
+| output | 可选，仅接受 WAV 文件名。省略时自动生成唯一文件名。 |
+
+文件保存在当前会话工作目录，已有文件不会被覆盖。工具返回 JSON 文本，包含绝对路径 `path`、音色 `voice`、时长 `seconds` 和文件大小 `bytes`。
+
+## 使用限制与隐私
+
+- 仅适用于允许写入的本地工作目录。插件使用宿主文件系统写入文件。
+- 输出为 24 kHz、16 位单声道 PCM WAV。单次 PCM 数据上限为 64 MiB。
+- 输入文本会发送至宿主配置的云端语音服务，可能产生费用。认证由宿主管理。
+- 自动化测试使用模拟音频流，不会请求云端服务。
