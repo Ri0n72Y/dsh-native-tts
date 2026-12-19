@@ -8,7 +8,7 @@ import { generate } from '../lib/speech.js'
 test('provider to WAV, exact input and safe failure', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'native-tts-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
-  const text = '老师老师，ERP 怎么办？'
+  const text = '欢迎使用 TTS，准备好了吗？'
   const args = { text, output: '提问.wav' }
   const signal = new AbortController().signal
   let calls = 0
