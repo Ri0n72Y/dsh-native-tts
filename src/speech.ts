@@ -1,14 +1,13 @@
 import { join, isAbsolute } from 'node:path'
-import { open, unlink, lstat } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-text-to-speech'
 
-function wav(pcm: Buffer, rate: number) {
-  if (!pcm.length || pcm.length % 2) throw new Error('Empty or incomplete PCM')
-  const h = Buffer.alloc(44)
+function writeHeader(h: Buffer, rate: number) {
+  const size = h.length - 44
+  if (!size || size % 2) throw new Error('Empty or incomplete PCM')
   h.write('RIFF')
-  h.writeUInt32LE(36 + pcm.length, 4)
+  h.writeUInt32LE(36 + size, 4)
   h.write('WAVEfmt ', 8)
   h.writeUInt32LE(16, 16)
   h.writeUInt16LE(1, 20)
@@ -18,43 +17,57 @@ function wav(pcm: Buffer, rate: number) {
   h.writeUInt16LE(2, 32)
   h.writeUInt16LE(16, 34)
   h.write('data', 36)
-  h.writeUInt32LE(pcm.length, 40)
-  return Buffer.concat([h, pcm])
+  h.writeUInt32LE(size, 40)
 }
 
-export async function generate(service: Context['textToSpeech'], cwd: string,
+export async function generate(ctx: Pick<Context, 'textToSpeech' | 'fs'>, cwd: string,
   { text, voice = 'stella', output = 'speech-' + randomUUID() + '.wav' }:
-  { text: string; voice?: string; output?: string }, signal: AbortSignal) {
+  { text: string; voice?: string; output?: string }, signal: AbortSignal,
+  policy: () => ReturnType<Context['sandboxPolicy']['resolve']>) {
   signal.throwIfAborted()
   if (!text.trim()) throw new Error('Empty speech text')
   if (!isAbsolute(cwd) || !/^[^<>:"/\\|?*\x00-\x1f]+\.wav$/iu.test(output)
     || /^(con|prn|aux|nul|com[0-9]|lpt[0-9]) *\./i.test(output))
     throw new Error('Expected a simple WAV filename in the local workspace')
   const path = join(cwd, output)
-  const exists = await lstat(path).catch(e => { if (e.code !== 'ENOENT') throw e })
-  if (exists) throw new Error('Output already exists')
-  const spec = service.resolve({ text, voice })
+  function writable() {
+    const current = policy()
+    if (current.mode !== 'workspace-write' && current.mode !== 'danger-full-access')
+      throw new Error('Session does not permit writes')
+    return current
+  }
+  writable()
+  if (await ctx.fs.lstat(path, { cwd }, signal)) throw new Error('Output already exists')
+  const target = await ctx.fs.resolve(path, { cwd, signal })
+  const spec = ctx.textToSpeech.resolve({ text, voice })
   const { id, audio, voices, maxCharacters } = spec.provider.info
-  if (id !== 'deepseek-tts' || audio.encoding !== 'pcm-s16le' || audio.sampleRate !== 24000)
-    throw new Error('Enable the built-in deepseek-tts PCM provider')
+  const rate = audio.sampleRate
+  if (id !== 'deepseek-tts' || audio.encoding !== 'pcm-s16le' ||
+      !Number.isSafeInteger(rate) || rate < 1 || rate > 0x7fffffff)
+    throw new Error('Expected DeepSeek PCM16 mono audio')
   if (!voices.includes(voice) || spec.voice !== voice || text.length > maxCharacters)
     throw new Error('Unsupported voice or text length')
-  const chunks: Uint8Array[] = []
-  let size = 0
-  for await (const part of spec.provider.synthesize({ text, voice }, signal)) {
+
+  // Keep one growing WAV buffer, including header space. No chunk list or final PCM copy.
+  const limit = 64 * 1024 * 1024 + 44
+  let bytes = Buffer.alloc(65536)
+  let end = 44
+  signal.throwIfAborted()
+  for await (const part of ctx.textToSpeech.synthesize(spec, signal)) {
     signal.throwIfAborted()
-    size += part.length
-    if (size > 64 * 1024 * 1024) throw new Error('PCM exceeds 64 MiB')
-    chunks.push(Buffer.from(part))
+    const next = end + part.length
+    if (next > limit) throw new Error('PCM exceeds 64 MiB')
+    if (next > bytes.length) {
+      const grown = Buffer.alloc(Math.min(limit, Math.max(next, bytes.length * 2)))
+      bytes.copy(grown, 0, 0, end)
+      bytes = grown
+    }
+    bytes.set(part, end)
+    end = next
   }
   signal.throwIfAborted()
-  const bytes = wav(Buffer.concat(chunks), audio.sampleRate)
-  const file = await open(path, 'wx', 0o600)
-  try {
-    try { await file.writeFile(bytes, { signal }) } finally { await file.close() }
-  } catch (error) {
-    await unlink(path).catch(() => {})
-    throw error
-  }
-  return { path, voice, seconds: size / 48000, bytes: bytes.length }
+  const data = bytes.subarray(0, end)
+  writeHeader(data, rate)
+  await ctx.fs.writeBytes(target, data, { kind: 'createIfAbsent' }, signal, writable())
+  return { path, voice, seconds: (end - 44) / (2 * rate), bytes: end }
 }

@@ -1,6 +1,6 @@
 {
   "name": "dsh-native-tts",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Export speech from the built-in DeepSeek TTS provider as WAV",
   "license": "MIT",
   "type": "module",
@@ -29,14 +29,12 @@
   "scripts": {
     "prepare": "node scripts/build.mjs",
     "build": "node scripts/build.mjs",
-    "test": "npm run build && node --test test/*.test.mjs"
+    "test": "npm run build && node --test test/*.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test"
   },
-  "peerDependencies": {
-    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.4"
-  },
-  "peerDependenciesMeta": {
-    "@deepseek-ai/dsh-tools": {
-      "optional": true
-    }
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "typescript": "^5.9.3"
   }
 }
