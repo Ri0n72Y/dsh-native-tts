@@ -2,7 +2,7 @@
   "name": "dsh-native-tts",
   "version": "0.1.1",
   "description": "Export speech from the built-in DeepSeek TTS provider as WAV",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
