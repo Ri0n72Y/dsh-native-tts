@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "DSH Native TTS",
+    "description": "Let agents save text as WAV files using the built-in speech service.",
+    "detail": "docs/DETAIL.md"
+  }
+}

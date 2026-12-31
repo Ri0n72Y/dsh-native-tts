@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "DSH 语音导出",
+    "description": "让智能体调用内置语音合成服务，把文本保存为 WAV 文件。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}
