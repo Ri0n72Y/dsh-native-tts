@@ -40,13 +40,11 @@ export async function generate(ctx: Pick<Context, 'textToSpeech' | 'fs'>, cwd: s
   if (await ctx.fs.lstat(path, { cwd }, signal)) throw new Error('Output already exists')
   const target = await ctx.fs.resolve(path, { cwd, signal })
   const spec = ctx.textToSpeech.resolve({ text, voice })
-  const { id, audio, voices, maxCharacters } = spec.provider.info
+  const { id, audio } = spec.provider.info
   const rate = audio.sampleRate
   if (id !== 'deepseek-tts' || audio.encoding !== 'pcm-s16le' ||
       !Number.isSafeInteger(rate) || rate < 1 || rate > 0x7fffffff)
     throw new Error('Expected DeepSeek PCM16 mono audio')
-  if (!voices.includes(voice) || spec.voice !== voice || text.length > maxCharacters)
-    throw new Error('Unsupported voice or text length')
 
   // Keep one growing WAV buffer, including header space. No chunk list or final PCM copy.
   const limit = 64 * 1024 * 1024 + 44

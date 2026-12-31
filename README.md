@@ -1,6 +1,8 @@
 # dsh-native-tts
 
-为 DeepSeek Harness (DSH) 注册 `generate_speech` 工具，使用内置 DeepSeek 语音合成服务将文本保存为 WAV 文件。插件仅运行于宿主端，无需额外界面或浏览器。
+![用内置语音将文案保存为 WAV](docs/preview.zh.svg)
+
+`generate_speech` 把 DSH 内置的 `@deepseek-ai/dsh-text-to-speech` 暴露给 Agent。官方服务负责音色和长度校验、语音合成及流管理。插件把返回的 PCM 封装成 WAV，按会话权限写入工作目录。
 
 ## 安装
 
@@ -11,10 +13,9 @@
 ```sh
 npm install
 npm test
-npm pack
 ```
 
-通过 DSH 插件管理安装生成的 `.tgz` 包，启用插件并重载。Git 安装依赖 `prepare` 构建入口文件。若安装器禁用此脚本，请使用本地构建包。
+在 DSH 插件管理中加载构建后的本地目录，启用并重载。
 
 ## 使用
 
@@ -37,7 +38,7 @@ npm pack
 ## 使用限制与隐私
 
 - 仅适用于允许写入的本地工作目录。插件通过宿主文件系统按会话沙箱策略写入文件。
-- 输出为 由提供方指定采样率的16 位单声道 PCM WAV。单次 PCM 数据上限为 64 MiB。
+- 输出为 16 位单声道 PCM WAV，采样率由提供方指定。单次 PCM 数据上限为 64 MiB。
 - 输入文本会发送至宿主配置的云端语音服务，可能产生费用。认证由宿主管理。
 - 自动化测试使用模拟音频流，不会请求云端服务。
 

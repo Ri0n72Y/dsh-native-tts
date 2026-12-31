@@ -79,3 +79,15 @@ test('broken streams publish nothing', async () => {
   await assert.rejects(s.run(), /offline/)
   assert.equal(s.files.size, 0)
 })
+
+test('forward voice to DSH and propagate its validation errors before synthesis', async () => {
+  const s = setup()
+  s.service.resolve = ({ voice }) => {
+    assert.equal(voice, 'unknown')
+    throw new Error('DSH rejected voice')
+  }
+  await assert.rejects(s.tool.execute({ text: 'hello', voice: 'unknown' },
+    { agent: { session: {} }, signal: new AbortController().signal }), /DSH rejected voice/)
+  assert.equal(s.calls, 0)
+  assert.equal(s.files.size, 0)
+})

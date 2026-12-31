@@ -11,6 +11,7 @@
     "./cordis.patch.yml": "./cordis.patch.yml"
   },
   "files": [
+    "docs",
     "lib",
     "cordis.patch.yml",
     "src",
