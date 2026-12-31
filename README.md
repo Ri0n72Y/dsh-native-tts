@@ -4,11 +4,12 @@
 
 ## 安装
 
-目标版本为 DSH 0.3.0-rc.4，构建需要 Node.js 22.13 或更高版本。启用官方 read-aloud bundle，将默认语音提供方设为 `deepseek-tts`，并启用宿主的文件系统及沙箱策略服务。
+兼容范围为 DSH 0.3.0-rc.4 至 0.4.0-rc.2（含两端），构建需要 Node.js 22.13 或更高版本。启用官方 read-aloud bundle，将默认语音提供方设为 `deepseek-tts`，并启用宿主的文件系统及沙箱策略服务。
 
 在仓库根目录执行：
 
 ```sh
+npm install
 npm test
 npm pack
 ```
